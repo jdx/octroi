@@ -33,7 +33,11 @@ async function setup(folder: string, options: Options): Promise<void> {
   });
   if (response.status === 404) throw new Error(`GitHub has no account named ${options.owner}.`);
   if (response.status === 403 || response.status === 429) {
-    throw new Error("GitHub refused to look up the account. Most likely your network made too many requests. Try again within an hour.");
+    const wait = Number(response.headers.get("retry-after")) * 1000;
+    const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
+    const at = wait ? Date.now() + wait : reset;
+    const when = at ? `after ${new Date(at).toLocaleTimeString()}` : "later";
+    throw new Error(`GitHub refused to look up the account, most likely after too many requests from your network. Try again ${when}.`);
   }
   if (!response.ok) throw new Error(`GitHub couldn't look up the account: status ${response.status}.`);
   const account = (await response.json()) as { id: number; login: string; type: string };
