@@ -146,10 +146,10 @@ MIT
 
 octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `npm run deploy -- ../my-octroi`.
 
-Nothing is stored for this as a secret. The repository needs:
+No key is stored for this. The repository needs:
 
 - the variable `OCTROI_URL`, the address of a Worker with the rules below. Until it is set, no release starts
-- the variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_SERVICE_ACCOUNT_ID`, for [signing in to Anthropic without a key](https://communique.jdx.dev/guide/github-actions#anthropic-workload-identity-federation)
+- the secrets `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`, for [signing in to Anthropic without a key](https://communique.jdx.dev/guide/github-actions#anthropic-workload-identity-federation). They are IDs, not keys, and are secrets only to keep them out of the logs. The rule's subject must end in `:ref:refs/heads/release/*`
 - merge commits allowed in its settings, because the tag has to stay in the history of `main`
 - a ruleset for `release/**`, once more people can push here, that only lets the app and the maintainers create and change those branches. Whoever pushes one brings their own `release.yml`, and could publish and merge with it
 
