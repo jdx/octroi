@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
 import { type Config, parseConfig } from "../src/config.ts";
 import { importPrivateKey } from "../src/github.ts";
 import { createApp, type NewApp } from "./app.ts";
-import { prepare, readConfig, wrangler } from "./wrangler.ts";
+import { prepare, readConfig, requireLogin, wrangler } from "./wrangler.ts";
 
 const USAGE = `octroi
 
@@ -41,10 +41,12 @@ async function setup(folder: string, options: Options): Promise<void> {
     owners: { [account.login]: account.id },
     rules: {},
   };
-  // Find mistakes and a missing Cloudflare login now. Later there would be an app whose key has nowhere to go.
+  // Everything that can go wrong should do so now. Later there would be an app whose key has nowhere to go.
   parseConfig(config);
   const permissions = parsePermissions(options.permission ?? ["contents=write", "pull_requests=write"]);
-  wrangler(["whoami"]);
+  mkdirSync(folder, { recursive: true });
+  accessSync(folder, constants.W_OK);
+  requireLogin();
 
   const app = await createApp({
     name: options["app-name"] ?? `${account.login}-octroi`,
@@ -53,16 +55,20 @@ async function setup(folder: string, options: Options): Promise<void> {
     permissions,
   });
   config.client_id = app.client_id;
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`, { flag: "wx" });
+  const json = `${JSON.stringify(config, null, 2)}\n`;
 
   try {
+    writeFileSync(file, json, { flag: "wx" });
     const built = prepare(folder, config);
     wrangler(["deploy", "--config", built]);
     wrangler(["secret", "put", KEY, "--config", built], app.pem);
   } catch (error) {
     console.error(
-      `\nThe app exists, but its key didn't reach the Worker and is gone now. Then:
+      `\nThe app exists, but its key didn't reach the Worker and is gone now.
+This belongs in ${file}, if it isn't there yet:
+
+${json}
+Then:
   1. npm run deploy -- ${folder}
   2. make a new key at ${app.html_url}, and run npm run key -- ${folder} < KEY.pem`,
     );

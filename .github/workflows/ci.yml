@@ -67,8 +67,10 @@ jobs:
           sleep 2
           cat worker.log
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            [ "$OUTCOME" = failure ] && [ -z "$TOKEN" ]
+            [ "$OUTCOME" = failure ]
+            [ -z "$TOKEN" ]
             grep -q '"result":"refused: ref"' worker.log
           else
-            [ "$OUTCOME" = success ] && [ "$TOKEN" = ghs_made_up_token ]
+            [ "$OUTCOME" = success ]
+            [ "$TOKEN" = ghs_made_up_token ]
           fi

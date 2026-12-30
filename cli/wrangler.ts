@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { type Config, parseConfig } from "../src/config.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
+const WRANGLER = join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
 
 export function readConfig(folder: string): Config {
   const file = join(folder, "octroi.json");
@@ -60,9 +61,15 @@ export function wranglerConfig(config: Config): Record<string, unknown> {
   };
 }
 
+/** Stops when nobody is logged in to Cloudflare. Plain `whoami` succeeds even then. */
+export function requireLogin(): void {
+  const result = spawnSync(process.execPath, [WRANGLER, "whoami", "--json"], { cwd: ROOT, stdio: "ignore" });
+  if (result.status !== 0) throw new Error("Log in to Cloudflare first: npx wrangler login");
+}
+
 /** Runs wrangler. `stdin` is for secrets: arguments would show up in the process list. */
 export function wrangler(args: string[], stdin?: string): void {
-  const result = spawnSync(process.execPath, [join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js"), ...args], {
+  const result = spawnSync(process.execPath, [WRANGLER, ...args], {
     cwd: ROOT,
     stdio: [stdin === undefined ? "inherit" : "pipe", "inherit", "inherit"],
     ...(stdin === undefined ? {} : { input: stdin }),

@@ -53,7 +53,7 @@ You need Node.js 24 or newer, a Cloudflare account, and a browser on the same co
    npm run setup -- ../my-octroi --owner YOU
    ```
 
-   Your browser opens GitHub with the app filled in, and you confirm it there. GitHub sends the key back to this command, which passes it on to the Worker without writing it to disk.
+   Run this on a computer that you trust with the key, because it passes through. Your browser opens GitHub with the app filled in, and you confirm it there. GitHub sends the key back to this command, which passes it on to the Worker without writing it to disk.
 
    The app may write contents and pull requests. For other permissions, repeat `--permission`, such as `--permission contents=write --permission issues=write`. Add `--permission workflows=write` if your workflows change files in `.github/workflows`. `--domain octroi.example.com` uses a domain that you have on Cloudflare, instead of a `workers.dev` address.
 
@@ -110,7 +110,7 @@ Be careful with these:
 - Someone who can change a workflow on a trusted branch gets what its rule allows, in that repository. They can't widen the rule.
 - **Every step of the job can ask octroi for a token,** also a dependency's install script, because GitHub gives OIDC access to the whole job. Give the job only the steps it needs.
 - **Whoever can deploy to your Cloudflare account can take the app's key,** and with it reach every repository that the app is installed on. Cloudflare doesn't show the key again, but a changed Worker could send it out.
-- An OIDC token that leaks can be used again until it expires, which is a matter of minutes, and only for the same rule and repository.
+- An OIDC token that leaks can be used again until it expires, which is a matter of minutes, and only for the same repository, under any rule that the run fits.
 
 ## Operating it
 

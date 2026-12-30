@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { revoke } from "./revoke.ts";
 
 const ATTEMPTS = 4;
 
@@ -85,19 +86,11 @@ async function getToken(url: string, rule: string): Promise<{ token: string; exp
   return { token: body.token, expires_at: body.expires_at };
 }
 
-async function main(): Promise<void> {
-  const url = origin(input("url"));
-  const rule = input("rule");
-
+/** Tries again after outages. Only asking is repeated, so that there is never a second token to clean up. */
+async function getTokenPatiently(url: string, rule: string) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const { token, expires_at } = await getToken(url, rule);
-      mask(token);
-      save("GITHUB_STATE", "token", token);
-      save("GITHUB_OUTPUT", "token", token);
-      save("GITHUB_OUTPUT", "expires-at", expires_at);
-      console.log(`Got a token for ${process.env.GITHUB_REPOSITORY}. It is valid until ${expires_at}.`);
-      return;
+      return await getToken(url, rule);
     } catch (error) {
       if (error instanceof Final || attempt === ATTEMPTS) throw error;
       const seconds = 2 ** attempt;
@@ -105,6 +98,21 @@ async function main(): Promise<void> {
       await sleep(seconds * 1000);
     }
   }
+}
+
+async function main(): Promise<void> {
+  const { token, expires_at } = await getTokenPatiently(origin(input("url")), input("rule"));
+  mask(token);
+  try {
+    save("GITHUB_STATE", "token", token);
+    save("GITHUB_OUTPUT", "token", token);
+    save("GITHUB_OUTPUT", "expires-at", expires_at);
+  } catch (error) {
+    // Nobody can use the token now, and the step at the end of the job may not know it.
+    await revoke(token).catch(() => {});
+    throw error;
+  }
+  console.log(`Got a token for ${process.env.GITHUB_REPOSITORY}. It is valid until ${expires_at}.`);
 }
 
 try {

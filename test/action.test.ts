@@ -51,6 +51,19 @@ test("explains a missing permission, a missing input and an address without http
   assert.match((await runAction(github.url, "http://octroi.example.com")).output, /::error::.*https/);
 });
 
+test("a token that can't be saved is revoked, and no other one is requested", async () => {
+  for (const file of ["GITHUB_OUTPUT", "GITHUB_STATE"]) {
+    asked = 0;
+    github.calls.length = 0;
+    answers.push(good);
+    const { code, output } = await runAction(github.url, url, { [file]: "/", GITHUB_API_URL: github.url });
+    assert.equal(code, 1);
+    assert.match(output, /::error::/);
+    assert.equal(asked, 1);
+    assert.deepEqual(github.calls.filter((c) => c.method === "DELETE").map((c) => c.authorization), [`Bearer ${github.token}`]);
+  }
+});
+
 test("revokes the token afterwards, and only warns when that fails", async () => {
   const post = (token?: string) => run("action/post.ts", [], { GITHUB_API_URL: github.url, ...(token ? { STATE_token: token } : {}) });
   github.calls.length = 0;

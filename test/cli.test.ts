@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { createApp } from "../cli/app.ts";
-import { wranglerConfig } from "../cli/wrangler.ts";
+import { requireLogin, wranglerConfig } from "../cli/wrangler.ts";
 import { parseConfig } from "../src/config.ts";
 import { FakeGitHub, sampleConfig } from "./fake-github.ts";
 import { run } from "./run.ts";
@@ -73,6 +73,18 @@ test("key refuses something that isn't a key before it calls Cloudflare", async 
   const { code, output } = await run("cli/main.ts", ["key", folder], process.env, "hello");
   assert.equal(code, 1);
   assert.match(output, /not a PEM private key/);
+});
+
+test("setup needs a Cloudflare login", () => {
+  const saved = { ...process.env };
+  const home = mkdtempSync(join(tmpdir(), "octroi-"));
+  for (const name of Object.keys(process.env)) if (/^(CLOUDFLARE|CF)_/.test(name)) delete process.env[name];
+  Object.assign(process.env, { HOME: home, XDG_CONFIG_HOME: home, WRANGLER_HOME: home });
+  try {
+    assert.throws(requireLogin, /wrangler login/);
+  } finally {
+    process.env = saved;
+  }
 });
 
 test("setup leaves an existing folder alone", async () => {
