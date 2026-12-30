@@ -151,6 +151,7 @@ Nothing is stored for this as a secret. The repository needs:
 - the variable `OCTROI_URL`, the address of a Worker with the rules below. Until it is set, no release starts
 - the variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_SERVICE_ACCOUNT_ID`, for [signing in to Anthropic without a key](https://communique.jdx.dev/guide/github-actions#anthropic-workload-identity-federation)
 - merge commits allowed in its settings, because the tag has to stay in the history of `main`
+- a ruleset for `release/**`, once more people can push here, that only lets the app and the maintainers create and change those branches. Whoever pushes one brings their own `release.yml`, and could publish and merge with it
 
 ```json
 "release-start": {
