@@ -86,7 +86,10 @@ async function getToken(url: string, rule: string): Promise<{ token: string; exp
   return { token: body.token, expires_at: body.expires_at };
 }
 
-/** Tries again after outages. Only asking is repeated, so that there is never a second token to clean up. */
+/**
+ * Tries again after outages. If only the answer got lost, the Worker has made a
+ * token that nobody received. It can't be revoked from here and expires within an hour.
+ */
 async function getTokenPatiently(url: string, rule: string) {
   for (let attempt = 1; ; attempt++) {
     try {
