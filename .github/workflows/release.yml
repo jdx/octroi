@@ -127,13 +127,12 @@ jobs:
       - name: Publish
         run: |
           released=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
-          if [ -z "$released" ]; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$(cat notes/title.txt)" --notes-file notes/notes.md
-          elif [ "$released" = "$GITHUB_SHA" ]; then
-            gh release view "$TAG" --json url --jq '"Published already: " + .url'
-          else
+          if [ -n "$released" ] && [ "$released" != "$GITHUB_SHA" ]; then
             echo "::error::$TAG is on $released already"
             exit 1
+          fi
+          if ! gh release view "$TAG" --json url --jq '"Published already: " + .url'; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$(cat notes/title.txt)" --notes-file notes/notes.md
           fi
 
   finish:
