@@ -31,7 +31,15 @@ async function setup(folder: string, options: Options): Promise<void> {
   const response = await fetch(`https://api.github.com/users/${encodeURIComponent(options.owner)}`, {
     headers: { "user-agent": "octroi" },
   });
-  if (!response.ok) throw new Error(`GitHub didn't find the account ${options.owner}: status ${response.status}.`);
+  if (response.status === 404) throw new Error(`GitHub has no account named ${options.owner}.`);
+  if (response.status === 403 || response.status === 429) {
+    // The reset time only says when to try again if no requests are left.
+    const usedUp = response.headers.get("x-ratelimit-remaining") === "0";
+    const reset = new Date(Number(response.headers.get("x-ratelimit-reset")) * 1000);
+    const when = usedUp ? `after ${reset.toLocaleTimeString()}` : "in a few minutes";
+    throw new Error(`GitHub refused to look up the account, most likely after too many requests from your network. Try again ${when}.`);
+  }
+  if (!response.ok) throw new Error(`GitHub couldn't look up the account: status ${response.status}.`);
   const account = (await response.json()) as { id: number; login: string; type: string };
 
   const config: Config = {
