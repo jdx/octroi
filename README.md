@@ -144,7 +144,7 @@ MIT
 
 ### Releases
 
-octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `npm run deploy`.
+octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `npm run deploy -- ../my-octroi`.
 
 Nothing is stored for this as a secret. The repository needs:
 
