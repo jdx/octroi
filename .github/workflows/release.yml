@@ -31,8 +31,8 @@ jobs:
         run: |
           tag="v${GITHUB_REF_NAME#release/}"
           publish=true
-          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
-          if grep -qxF "refs/tags/$tag" <<<"$tags"; then
+          # This finds published releases only, no drafts and no tag without a release.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .html_url; then
             publish=false
           else
             # Something else couldn't be merged back.
@@ -131,7 +131,7 @@ jobs:
             echo "::error::$TAG is on $released already"
             exit 1
           fi
-          if ! gh release view "$TAG" --json url --jq '"Published already: " + .url'; then
+          if ! gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"Published already: " + .html_url'; then
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$(cat notes/title.txt)" --notes-file notes/notes.md
           fi
 
