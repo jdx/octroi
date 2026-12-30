@@ -126,7 +126,7 @@ npm run key -- ../my-octroi < downloaded.pem
 
 If a key has leaked, delete it on GitHub first. Workflows fail until the new one is stored.
 
-**To update,** pull the newest octroi, run `npm ci`, and deploy again.
+**To update the Worker,** pull the newest octroi, run `npm ci`, and deploy again. A new release never changes your Worker by itself. Its notes say when you should deploy.
 
 **Limits:** 60 requests a minute from one address, and 60 from one repository. Cloudflare counts approximately and for each of its locations.
 
@@ -144,7 +144,7 @@ MIT
 
 ### Releases
 
-octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back.
+octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `npm run deploy -- ../my-octroi`.
 
 Nothing is stored for this as a secret. The repository needs:
 
