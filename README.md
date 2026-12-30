@@ -5,7 +5,7 @@ Short-lived GitHub App tokens for your GitHub Actions workflows, from a small Cl
 A workflow proves with its OIDC token which repository, workflow and branch it is. octroi checks that against your rules and returns a GitHub App token for that one repository. The token lasts an hour at most, and is revoked when the job ends. The app's private key is stored once, on your Worker, instead of in every repository.
 
 > [!NOTE]
-> octroi is new and has no release yet.
+> octroi is new. Until 1.0, a release may change the rules file or the action's inputs. Its notes say what to do.
 
 ## Do you need it?
 
@@ -141,3 +141,29 @@ The tests use made-up keys and a fake GitHub. One of them runs the Worker in Clo
 ## License
 
 MIT
+
+### Releases
+
+octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back.
+
+Nothing is stored for this as a secret. The repository needs:
+
+- the variable `OCTROI_URL`, the address of a Worker with the rules below. Until it is set, no release starts
+- the variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_SERVICE_ACCOUNT_ID`, for [signing in to Anthropic without a key](https://communique.jdx.dev/guide/github-actions#anthropic-workload-identity-federation)
+- merge commits allowed in its settings, because the tag has to stay in the history of `main`
+
+```json
+"release-start": {
+  "repositories": { "jdx/octroi": ID },
+  "workflow": ".github/workflows/start-release.yml",
+  "events": ["schedule", "workflow_dispatch"],
+  "permissions": { "contents": "write", "pull_requests": "write", "checks": "read", "statuses": "read" }
+},
+"release-finish": {
+  "repositories": { "jdx/octroi": ID },
+  "workflow": ".github/workflows/release.yml",
+  "ref": "refs/heads/release/*",
+  "events": ["push"],
+  "permissions": { "contents": "write", "pull_requests": "write" }
+}
+```

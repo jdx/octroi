@@ -1,0 +1,22 @@
+context = """
+octroi gives GitHub Actions workflows short-lived GitHub App tokens. A workflow proves with
+its OIDC token who it is, and a small Cloudflare Worker that people host themselves checks that
+against their rules. The repository holds three parts, and the notes should say which one a
+change is about: the action that workflows use, the Worker that people deploy, and the command
+that sets it up.
+"""
+
+system_extra = """
+Readers run this themselves and trust it with a GitHub App's key. Say plainly when they have to
+deploy the Worker again, change octroi.json or edit a workflow, and how. Name every change to
+who gets a token or what a token may do. octroi is before 1.0, so don't imply that it is
+finished. No marketing language. Show workflow examples with a full commit SHA, never a tag.
+"""
+
+[defaults]
+emoji = false
+
+[release]
+version_command = "node scripts/release.ts prepare"
+checks = ["test", "real-oidc"]
+title = "chore: release v{version}"
