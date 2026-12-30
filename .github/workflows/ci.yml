@@ -1,0 +1,74 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  # The action on a real runner with GitHub's real OIDC token. The Worker runs
+  # next to it, and only GitHub's API is made up.
+  real-oidc:
+    # Pull requests from forks get no OIDC token.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id == github.repository_id
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start the Worker
+        run: |
+          node test/ci-worker.ts > worker.log 2>&1 &
+          echo "$!" > worker.pid
+          timeout 90 bash -c 'until grep -q "^ready on" worker.log; do sleep 1; done' || { cat worker.log; exit 1; }
+      - id: octroi
+        continue-on-error: true
+        uses: ./
+        with:
+          url: http://127.0.0.1:8787
+          rule: ci
+      - name: Check the result
+        env:
+          OUTCOME: ${{ steps.octroi.outcome }}
+          TOKEN: ${{ steps.octroi.outputs.token }}
+        run: |
+          kill "$(cat worker.pid)"
+          sleep 2
+          cat worker.log
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            [ "$OUTCOME" = failure ] && [ -z "$TOKEN" ]
+            grep -q '"result":"refused: ref"' worker.log
+          else
+            [ "$OUTCOME" = success ] && [ "$TOKEN" = ghs_made_up_token ]
+          fi
