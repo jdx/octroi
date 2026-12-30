@@ -1,0 +1,164 @@
+# Tests a release branch, publishes its commit and merges it back into main.
+# start-release.yml makes the branch. If a run stops halfway, repeat its failed jobs.
+name: release
+
+on:
+  push:
+    branches: ["release/**"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Resolving a conflict pushes to the branch again, after the release is out.
+  # That push only runs the tests and then merges the release back.
+  plan:
+    if: github.repository == 'jdx/octroi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${GITHUB_REF_NAME#release/}"
+          publish=true
+          # This finds published releases only, no drafts and no tag without a release.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .html_url; then
+            publish=false
+          else
+            # Something else couldn't be merged back.
+            message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.message)
+            if ! grep -q '^Release-source: ' <<<"$message"; then
+              echo "::error::start-release didn't make $GITHUB_SHA. Merge the change into main and start the release again, with replace"
+              exit 1
+            fi
+          fi
+          printf 'tag=%s\npublish=%s\n' "$tag" "$publish" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  # Its own job, so that repeating a failed publish doesn't pay for new notes.
+  notes:
+    needs: [plan, test]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      id-token: write # signing in to Anthropic without a stored key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install: false
+          cache: false
+      - name: Write the notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          mise x communique@1.14.0 -- communique generate "$TAG" --draft "$RUNNER_TEMP/draft.json"
+          mkdir notes
+          jq -er .release_title "$RUNNER_TEMP/draft.json" > notes/title.txt
+          jq -er .release_body "$RUNNER_TEMP/draft.json" > notes/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [plan, notes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Shared with start-release, so that this release isn't replaced meanwhile.
+    concurrency:
+      group: release-branch
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Stop if the branch was replaced
+        run: |
+          head=$(gh api "repos/$GH_REPO/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)
+          [ "$head" = "$GITHUB_SHA" ] || { echo "::error::$GITHUB_REF_NAME is now at $head"; exit 1; }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: notes
+      # This also makes the tag. If an earlier try got this far, there is nothing left to do.
+      - name: Publish
+        run: |
+          released=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [ -n "$released" ] && [ "$released" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG is on $released already"
+            exit 1
+          fi
+          if ! gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"Published already: " + .html_url'; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$(cat notes/title.txt)" --notes-file notes/notes.md
+          fi
+
+  finish:
+    needs: [plan, test, publish]
+    if: >-
+      !cancelled() && needs.test.result == 'success' &&
+      (needs.publish.result == 'success' ||
+      (needs.publish.result == 'skipped' && needs.plan.outputs.publish == 'false'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # octroi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # With the built-in token, the merge would start no CI on main, and the
+      # next release couldn't start from it.
+      - uses: ./
+        id: octroi
+        with:
+          url: ${{ vars.OCTROI_URL }}
+          rule: release-finish
+      # On a release branch, this only merges the commit of this run.
+      - uses: jdx/communique/release-finish@dd02d6a4bfed3d703be1490f5b63f1dca68d43b8 # v1.14.0
+        with:
+          token: ${{ steps.octroi.outputs.token }}
