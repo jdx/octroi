@@ -31,7 +31,11 @@ async function setup(folder: string, options: Options): Promise<void> {
   const response = await fetch(`https://api.github.com/users/${encodeURIComponent(options.owner)}`, {
     headers: { "user-agent": "octroi" },
   });
-  if (!response.ok) throw new Error(`GitHub didn't find the account ${options.owner}: status ${response.status}.`);
+  if (response.status === 404) throw new Error(`GitHub has no account named ${options.owner}.`);
+  if (response.status === 403 || response.status === 429) {
+    throw new Error("GitHub refused to look up the account. Most likely your network made too many requests. Try again within an hour.");
+  }
+  if (!response.ok) throw new Error(`GitHub couldn't look up the account: status ${response.status}.`);
   const account = (await response.json()) as { id: number; login: string; type: string };
 
   const config: Config = {
