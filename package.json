@@ -1,0 +1,25 @@
+{
+  "name": "octroi",
+  "version": "0.0.0",
+  "description": "Short-lived GitHub App tokens for GitHub Actions, from a Cloudflare Worker you host yourself",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:jdx/octroi",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc",
+    "test": "node --test test/*.test.ts",
+    "setup": "node cli/main.ts setup",
+    "deploy": "node cli/main.ts deploy",
+    "validate": "node cli/main.ts validate",
+    "key": "node cli/main.ts key"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

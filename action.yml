@@ -1,0 +1,22 @@
+name: octroi
+description: Get a short-lived GitHub App token for this repository from your octroi Worker
+author: jdx
+branding:
+  icon: shield
+  color: gray-dark
+inputs:
+  url:
+    required: true
+    description: Address of your octroi Worker, such as https://octroi.example.com.
+  rule:
+    required: true
+    description: Name of the rule on the Worker that this workflow falls under.
+outputs:
+  token:
+    description: The token. It is masked in logs, works only for this repository, and is revoked when the job ends.
+  expires-at:
+    description: When the token stops working if it isn't revoked before.
+runs:
+  using: node24
+  main: action/main.ts
+  post: action/post.ts
