@@ -39,18 +39,18 @@ The outputs are `token` and `expires-at`. The step fails when it gets no token. 
 
 ## Set it up
 
-You need Node.js 24 or newer, a Cloudflare account, and a browser on the same computer.
+You need Node.js 24 or newer, [aube](https://aube.sh/installation), a Cloudflare account, and a browser on the same computer.
 
 1. Get octroi and log in to Cloudflare:
 
    ```bash
-   git clone https://github.com/jdx/octroi && cd octroi && npm ci && npx wrangler login
+   git clone https://github.com/jdx/octroi && cd octroi && aube ci && aube exec wrangler login
    ```
 
 2. Create the GitHub App and the Worker. `../my-octroi` is a new folder for your settings, and `YOU` is the account that has the repositories:
 
    ```bash
-   npm run setup -- ../my-octroi --owner YOU
+   aubr setup ../my-octroi --owner YOU
    ```
 
    Run this on a computer that you trust with the key, because it passes through. Your browser opens GitHub with the app filled in, and you confirm it there. GitHub sends the key back to this command, which passes it on to the Worker without writing it to disk.
@@ -62,7 +62,7 @@ You need Node.js 24 or newer, a Cloudflare account, and a browser on the same co
 4. Add a rule to `../my-octroi/octroi.json`, as described below, and deploy:
 
    ```bash
-   npm run deploy -- ../my-octroi
+   aubr deploy ../my-octroi
    ```
 
 Keep `my-octroi` in a private repository. It has no secrets in it, but it says which workflows can do what.
@@ -97,7 +97,7 @@ Without a matching rule nobody gets a token. A workflow names its rule, and can'
 | `environment` | Optional. The job's deployment environment, for example one that waits for an approval. |
 | `job_workflow_ref` | Optional. The reusable workflow that the job is defined in, such as `YOU/shared/.github/workflows/upgrade.yml@refs/heads/main`. |
 
-All conditions must match. `owners` lists the accounts that may appear, so a repository that is transferred to someone else stops working. `npm run validate -- ../my-octroi` checks the file, and deploying checks it too. A field that octroi doesn't know is an error, so a misspelled condition can't go unnoticed.
+All conditions must match. `owners` lists the accounts that may appear, so a repository that is transferred to someone else stops working. `aubr validate ../my-octroi` checks the file, and deploying checks it too. A field that octroi doesn't know is an error, so a misspelled condition can't go unnoticed.
 
 Be careful with these:
 
@@ -114,26 +114,26 @@ Be careful with these:
 
 ## Operating it
 
-**When a workflow is refused,** its log has a reference number. The reason stands under that number in the Worker's log, in the Cloudflare dashboard or with `npx wrangler tail octroi`. The log has the time, rule, repository ID, run ID and result of every request, and never a token.
+**When a workflow is refused,** its log has a reference number. The reason stands under that number in the Worker's log, in the Cloudflare dashboard or with `aube exec wrangler tail octroi`. The log has the time, rule, repository ID, run ID and result of every request, and never a token.
 
 **When the Worker or GitHub is down,** the action tries four times and then fails. Run the job again later.
 
 **To replace the app's key,** make a new one in the app's settings on GitHub. An app can have several, so nothing stops working in between. Store it, run a workflow, then delete the old key on GitHub and the downloaded file:
 
 ```bash
-npm run key -- ../my-octroi < downloaded.pem
+aubr key ../my-octroi < downloaded.pem
 ```
 
 If a key has leaked, delete it on GitHub first. Workflows fail until the new one is stored.
 
-**To update the Worker,** pull the newest octroi, run `npm ci`, and deploy again. A new release never changes your Worker by itself. Its notes say when you should deploy.
+**To update the Worker,** pull the newest octroi and deploy again. A new release never changes your Worker by itself. Its notes say when you should deploy.
 
 **Limits:** 60 requests a minute from one address, and 60 from one repository. Cloudflare counts approximately and for each of its locations.
 
 ## Development
 
 ```bash
-npm ci && npm run check && npm test
+aube ci && aubr check && aube test
 ```
 
 The tests use made-up keys and a fake GitHub. One of them runs the Worker in Cloudflare's own runtime. CI also runs the action with a real OIDC token.
@@ -144,7 +144,7 @@ MIT
 
 ### Releases
 
-octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `npm run deploy -- ../my-octroi`.
+octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `aubr deploy ../my-octroi`.
 
 No key is stored for this. The repository needs:
 
