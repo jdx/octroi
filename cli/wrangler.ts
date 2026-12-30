@@ -12,7 +12,7 @@ export function readConfig(folder: string): Config {
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    throw new Error(`${file} can't be read. Run \`npm run setup -- ${folder}\` first.`);
+    throw new Error(`${file} can't be read. Run \`aubr setup ${folder}\` first.`);
   }
   let value: unknown;
   try {
@@ -64,7 +64,7 @@ export function wranglerConfig(config: Config): Record<string, unknown> {
 /** Stops when nobody is logged in to Cloudflare. Plain `whoami` succeeds even then. */
 export function requireLogin(): void {
   const result = spawnSync(process.execPath, [WRANGLER, "whoami", "--json"], { cwd: ROOT, stdio: "ignore" });
-  if (result.status !== 0) throw new Error("Log in to Cloudflare first: npx wrangler login");
+  if (result.status !== 0) throw new Error("Log in to Cloudflare first: aube exec wrangler login");
 }
 
 /** Runs wrangler. `stdin` is for secrets: arguments would show up in the process list. */

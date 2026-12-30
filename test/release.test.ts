@@ -42,15 +42,12 @@ test("prepare sets the version in a real repository, and does nothing without ch
     return readFileSync(file("version.txt"), "utf8");
   };
   git("init", "-q", "-b", "main");
-  const lock = { name: "x", version: "0.0.0", lockfileVersion: 3, packages: { "": { name: "x", version: "0.0.0" } } };
   writeFileSync(file("package.json"), JSON.stringify({ name: "x", version: "0.0.0" }));
-  writeFileSync(file("package-lock.json"), JSON.stringify(lock));
-  git("add", "package.json", "package-lock.json");
+  git("add", "package.json");
   git("commit", "-qm", "feat: start");
   assert.equal(prepare(), "0.1.0\n");
   assert.equal(readFileSync(notes, "utf8"), "- feat: start\n");
-  assert.equal(JSON.parse(readFileSync(file("package.json"), "utf8")).version, "0.1.0");
-  assert.equal(JSON.parse(readFileSync(file("package-lock.json"), "utf8")).packages[""].version, "0.1.0");
+  assert.equal(readFileSync(file("package.json"), "utf8"), '{\n  "name": "x",\n  "version": "0.1.0"\n}\n');
 
   git("commit", "-qam", "chore: release v0.1.0");
   git("tag", "v0.1.0");

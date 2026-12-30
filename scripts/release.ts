@@ -3,7 +3,7 @@
 //   node scripts/release.ts due       prints whether the daily run should start a release
 //   node scripts/release.ts prepare   sets the version, for `communique release start`
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 export type Commit = { subject: string; body: string };
 
@@ -48,7 +48,8 @@ function prepare() {
   const versionFile = process.env.COMMUNIQUE_VERSION_FILE;
   if (!versionFile) throw new Error("COMMUNIQUE_VERSION_FILE is not set. `communique release start` runs this");
   const version = nextVersion(tag?.slice(1), commits);
-  execFileSync("npm", ["version", version, "--no-git-tag-version", "--ignore-scripts"], { stdio: "ignore" });
+  const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+  writeFileSync("package.json", `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
   writeFileSync(versionFile, `${version}\n`);
   const notesFile = process.env.COMMUNIQUE_NOTES_FILE;
   if (notesFile) writeFileSync(notesFile, commits.map((c) => `- ${c.subject}\n`).join(""));

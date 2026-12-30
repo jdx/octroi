@@ -9,15 +9,15 @@ import { prepare, readConfig, requireLogin, wrangler } from "./wrangler.ts";
 
 const USAGE = `octroi
 
-  npm run setup -- FOLDER --owner ACCOUNT   create the GitHub App and the Worker
+  aubr setup FOLDER --owner ACCOUNT   create the GitHub App and the Worker
       --worker NAME          name of the Worker, "octroi" by default
       --app-name NAME        name of the GitHub App, "ACCOUNT-octroi" by default
       --domain HOST          use this host of yours instead of a workers.dev address
       --permission NAME=LEVEL   a permission of the app, can be repeated
                              (default: contents=write and pull_requests=write)
-  npm run validate -- FOLDER                check octroi.json
-  npm run deploy -- FOLDER                  deploy after a change to octroi.json
-  npm run key -- FOLDER < KEY.pem           store a new key of the app
+  aubr validate FOLDER                check octroi.json
+  aubr deploy FOLDER                  deploy after a change to octroi.json
+  aubr key FOLDER < KEY.pem           store a new key of the app
 
 FOLDER is yours and holds octroi.json. Keep it in a private repository.`;
 
@@ -25,7 +25,7 @@ const KEY = "GITHUB_APP_KEY";
 
 async function setup(folder: string, options: Options): Promise<void> {
   const file = join(folder, "octroi.json");
-  if (existsSync(file)) throw new Error(`${file} exists already. Use \`npm run deploy\` to deploy it.`);
+  if (existsSync(file)) throw new Error(`${file} exists already. Use \`aubr deploy\` to deploy it.`);
   if (!options.owner) throw new Error("--owner is missing: the GitHub account that has the repositories.");
 
   const response = await fetch(`https://api.github.com/users/${encodeURIComponent(options.owner)}`, {
@@ -77,8 +77,8 @@ This belongs in ${file}, if it isn't there yet:
 
 ${json}
 Then:
-  1. npm run deploy -- ${folder}
-  2. make a new key at ${app.html_url}, and run npm run key -- ${folder} < KEY.pem`,
+  1. aubr deploy ${folder}
+  2. make a new key at ${app.html_url}, and run aubr key ${folder} < KEY.pem`,
     );
     throw error;
   }
@@ -86,7 +86,7 @@ Then:
 Done. No rule exists yet, so the Worker refuses everything. Next:
   1. Install the app on your repositories: ${app.html_url}/installations/new
   2. Add a rule to ${file}
-  3. npm run deploy -- ${folder}`);
+  3. aubr deploy ${folder}`);
 }
 
 function parsePermissions(list: string[]): NewApp["permissions"] {
@@ -101,7 +101,7 @@ function parsePermissions(list: string[]): NewApp["permissions"] {
 
 async function storeKey(folder: string): Promise<void> {
   const config = readConfig(folder);
-  if (process.stdin.isTTY) throw new Error(`Send the key file into the command: npm run key -- ${folder} < KEY.pem`);
+  if (process.stdin.isTTY) throw new Error(`Send the key file into the command: aubr key ${folder} < KEY.pem`);
   const pem = await text(process.stdin);
   await importPrivateKey(pem);
   wrangler(["secret", "put", KEY, "--config", prepare(folder, config)], pem);
