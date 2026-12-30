@@ -1,6 +1,6 @@
 {
   "name": "octroi",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Short-lived GitHub App tokens for GitHub Actions, from a Cloudflare Worker you host yourself",
   "private": true,
   "type": "module",
