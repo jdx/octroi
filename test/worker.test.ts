@@ -228,6 +228,13 @@ test("logs who asked and what came out, and no token", async () => {
   for (const line of lines) for (const secret of [token, token.split(".")[2]!, github.token, "PRIVATE KEY"]) assert.ok(!line.includes(secret));
 });
 
+test("a job ID that isn't a number is left out of the log and changes nothing", async () => {
+  for (const [check_run_id, job_id] of [[55, "55"], [undefined, undefined], [{ toString: null }, undefined], [["55"], undefined], ["x", undefined]]) {
+    assert.equal((await ask({ claims: { check_run_id } })).status, 200);
+    assert.equal(logged().job_id, job_id);
+  }
+});
+
 test("a bad config stops the Worker from starting", () => {
   assert.throws(() => octroi({ worker: "octroi" }), /octroi\.json has problems/);
 });

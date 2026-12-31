@@ -56,7 +56,8 @@ export function octroi(rawConfig: unknown, endpoints: Endpoints = {}) {
         entry.repository_id = claims.repository_id;
         entry.run_id = claims.run_id;
         // Tells which job of the run it was. No rule depends on it, so it may be missing.
-        if (/^\d+$/.test(String(claims.check_run_id))) entry.job_id = String(claims.check_run_id);
+        const job = claims.check_run_id;
+        if ((typeof job === "string" || typeof job === "number") && /^\d+$/.test(`${job}`)) entry.job_id = `${job}`;
 
         if (!(await env.REPOSITORY_LIMIT.limit({ key: claims.repository_id })).success) {
           return finish(429, "too many requests from one repository", { error: "too many requests" });
