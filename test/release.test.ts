@@ -57,3 +57,14 @@ test("prepare sets the version in a real repository, and does nothing without ch
   git("commit", "-q", "--allow-empty", "-m", "fix: a");
   assert.equal(prepare(), "0.1.1\n");
 });
+
+test("in the release workflow, only the job that asks octroi fits the rule in the README", () => {
+  const jobs = readFileSync(".github/workflows/release.yml", "utf8").split(/^  (?=[a-z-]+:$)/m).slice(1);
+  const environment = /"release-finish": \{[^}]*\}[^}]*"environment": "([^"]+)"/.exec(readFileSync("README.md", "utf8"))?.[1];
+  assert.ok(environment);
+  const withOidc = jobs.filter((job) => job.includes("id-token: write"));
+  assert.equal(withOidc.length, 2);
+  for (const job of withOidc) {
+    assert.equal(job.includes(`\n    environment: ${environment}\n`), job.includes("rule: release-finish"), job.split("\n")[0]);
+  }
+});

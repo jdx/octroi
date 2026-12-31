@@ -143,6 +143,9 @@ jobs:
       (needs.publish.result == 'skipped' && needs.plan.outputs.publish == 'false'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The rule asks for this environment. Otherwise `notes`, which has an OIDC
+    # token for something else, could get this job's token too.
+    environment: octroi
     permissions:
       contents: read
       id-token: write # octroi
