@@ -71,8 +71,10 @@ test("revokes the token afterwards, and only warns when that fails", async () =>
   assert.equal(github.calls[0]!.authorization, `Bearer ${github.token}`);
 
   github.override.set("DELETE /installation/token", { status: 500 });
+  github.calls.length = 0;
   const failed = await post(github.token);
   assert.equal(failed.code, 0);
+  assert.equal(github.calls.length, 3, "a short outage must not leave the token alive");
   assert.match(failed.output, /::warning::.*status 500/);
   assert.ok(!failed.output.includes(github.token));
   assert.deepEqual(await post(), { code: 0, output: "" });
