@@ -65,6 +65,8 @@ test("in the release workflow, only the job that asks octroi fits the rule in th
   const withOidc = jobs.filter((job) => job.includes("id-token: write"));
   assert.equal(withOidc.length, 2);
   for (const job of withOidc) {
-    assert.equal(job.includes(`\n    environment: ${environment}\n`), job.includes("rule: release-finish"), job.split("\n")[0]);
+    // Also finds a quoted name, and one under `name:`.
+    const used = /^    environment:(?:(?:\n {6}.*)*\n {6}name:)?\s*["']?([^"'\s]+)/m.exec(job)?.[1];
+    assert.equal(used === environment, job.includes("rule: release-finish"), job.split("\n")[0]);
   }
 });

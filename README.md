@@ -102,7 +102,7 @@ All conditions must match. `owners` lists the accounts that may appear, so a rep
 Be careful with these:
 
 - **`pull_request_target`, `issue_comment` and `workflow_run`** run on the default branch and can be started by people without write access. List them only if the workflow handles that.
-- **Another job with `id-token: write` in the same workflow** can use the rule too, also one that calls a reusable workflow. GitHub's OIDC token doesn't say the job's name. If the workflow has such a job, give the one that needs the token an `environment`, and name it in the rule. An environment without any settings is enough, as long as no other job uses it.
+- **Another job with `id-token: write` in the same workflow** can use the rule too, also one that calls a reusable workflow. GitHub's OIDC token doesn't say the job's name. If the workflow has such a job, give the one that needs the token an `environment`, and name it in the rule. An environment without any settings is enough, as long as no other job uses it. Change the workflow first and the rule after it, once no older branch or run still needs a token: those keep the workflow that they started with.
 - **A `ref` that ends in `*`** trusts everybody who can create such a branch or tag, with the workflow file they put there. Protect those names with a ruleset.
 
 ## What it protects, and what it doesn't
@@ -110,7 +110,7 @@ Be careful with these:
 - Someone who copies a token can use it for one repository, until the job ends or for an hour at most.
 - Someone who can change a workflow on a trusted branch gets what its rule allows, in that repository. They can't widen the rule.
 - **Every step of the job can ask octroi for a token,** also a dependency's install script, because GitHub gives OIDC access to the whole job. Give the job only the steps it needs. A token that such a step gets for itself isn't revoked with the job, and works for an hour.
-- **A token that may write contents and pull requests can change the default branch,** unless a ruleset asks for an approval. Whatever that branch deploys or publishes by itself is then in reach too.
+- **A token that may write contents and pull requests can change the default branch,** unless a ruleset on that branch asks for an approval and doesn't let the app bypass it. Whatever that branch deploys or publishes by itself is then in reach too.
 - **Whoever can deploy to your Cloudflare account can take the app's key,** and with it reach every repository that the app is installed on. Cloudflare doesn't show the key again, but a changed Worker could send it out.
 - An OIDC token that leaks can be used again until it expires, which is a matter of minutes, and only for the same repository, under any rule that the run fits.
 
