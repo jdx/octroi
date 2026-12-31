@@ -52,7 +52,8 @@ test("prepare sets the version in a real repository, and does nothing without ch
 test("no workflow here asks octroi for a token that can write to this repository", () => {
   const used: string[] = [];
   for (const file of readdirSync(".github/workflows")) {
-    const steps = readFileSync(join(".github/workflows", file), "utf8").split(/^ +- /m);
+    const withoutComments = readFileSync(join(".github/workflows", file), "utf8").replace(/(^|\s)#.*$/gm, "");
+    const steps = withoutComments.split(/^ +- /m);
     for (const step of steps) if (/uses:\s*["']?(\.\/?["']?\s|jdx\/octroi@)/.test(step)) used.push(`${file} ${/\surl:\s*(\S+)/.exec(step)?.[1]}`);
   }
   // This one tries the action against a Worker on its own machine.
