@@ -17,6 +17,6 @@ finished. No marketing language. Show workflow examples with a full commit SHA, 
 emoji = false
 
 [release]
-version_command = "node scripts/release.ts prepare"
+version_command = "node scripts/release.ts"
 checks = ["test", "real-oidc"]
 title = "chore: release v{version}"

@@ -110,7 +110,7 @@ Be careful with these:
 - Someone who copies a token can use it for one repository, until the job ends or for an hour at most.
 - Someone who can change a workflow on a trusted branch gets what its rule allows, in that repository. They can't widen the rule.
 - **Every step of the job can ask octroi for a token,** also a dependency's install script, because GitHub gives OIDC access to the whole job. Give the job only the steps it needs. A token that such a step gets for itself isn't revoked with the job, and works for an hour.
-- **A token that may write contents and pull requests can change the default branch,** unless a ruleset on that branch asks for an approval and doesn't let the app bypass it. Whatever that branch deploys or publishes by itself is then in reach too.
+- **A token that may write contents and pull requests can change the default branch,** unless a ruleset on that branch asks for an approval of the most recent push and doesn't let the app bypass it. Whatever that branch deploys or publishes by itself is then in reach too.
 - **Whoever can deploy to your Cloudflare account can take the app's key,** and with it reach every repository that the app is installed on. Cloudflare doesn't show the key again, but a changed Worker could send it out.
 - An OIDC token that leaks can be used again until it expires, which is a matter of minutes, and only for the same repository, under any rule that the run fits.
 
@@ -146,24 +146,41 @@ MIT
 
 ### Releases
 
-octroi makes its own releases with [communique](https://communique.jdx.dev/guide/release-branches) and its own tokens. `start-release` runs every day and starts one if the last release is a week old and something was fixed or added since. Run it by hand to release sooner, which is also how the first one starts. It takes a commit of `main` that passed CI and puts it on `release/VERSION`. `release` tests that branch, writes the notes, publishes, and merges it back. It deploys no Worker: that is always done by hand, with `aubr deploy ../my-octroi`.
+octroi releases with [communique](https://communique.jdx.dev/guide/release-branches), but takes no token from octroi for it. Such a token could change `main`, and whatever is on `main` is deployed next to the app's key. So a maintainer starts and finishes a release by hand:
+
+1. Start it. This takes the newest commit of `main` that passed CI, and puts it on `release/VERSION`:
+
+   ```bash
+   GITHUB_TOKEN=$(gh auth token) mise x communique@1.14.3 -- communique release start
+   ```
+
+2. The `release` workflow tests that branch, writes the notes and publishes. It deploys no Worker: that is always done by hand, with `aubr deploy ../my-octroi`.
+
+3. Merge it back once the workflow has passed. `COMMIT` is the full hash of the commit that it tested:
+
+   ```bash
+   GITHUB_TOKEN=$(gh auth token) mise x communique@1.14.3 -- communique release finish --tested-commit COMMIT
+   ```
 
 No key is stored for this. The repository needs:
 
-- the variable `OCTROI_URL`, the address of a Worker with the rules below. Until it is set, no release starts
 - the secrets `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`, for [signing in to Anthropic without a key](https://communique.jdx.dev/guide/github-actions#anthropic-workload-identity-federation). They are IDs, not keys, and are secrets only to keep them out of the logs. The rule's subject must end in `:ref:refs/heads/release/*`
 - merge commits allowed in its settings, because the tag has to stay in the history of `main`
-- a ruleset for `release/**`, once more people can push here, that only lets the app and the maintainers create and change those branches. Whoever pushes one brings their own `release.yml`, and could publish and merge with it
+- a ruleset for `release/**`, once more people can push here, that only lets the maintainers create and change those branches. Whoever pushes one brings their own `release.yml`, and could publish with it
+
+### Rules for releases of other repositories
+
+A repository that isn't deployed next to a key can let octroi start its releases and merge them back. These rules fit communique's [actions](https://communique.jdx.dev/guide/release-branches), with a `finish` job in the environment `octroi`:
 
 ```json
 "release-start": {
-  "repositories": { "jdx/octroi": ID },
+  "repositories": { "YOU/app": ID },
   "workflow": ".github/workflows/start-release.yml",
   "events": ["schedule", "workflow_dispatch"],
   "permissions": { "contents": "write", "pull_requests": "write", "checks": "read", "statuses": "read" }
 },
 "release-finish": {
-  "repositories": { "jdx/octroi": ID },
+  "repositories": { "YOU/app": ID },
   "workflow": ".github/workflows/release.yml",
   "ref": "refs/heads/release/*",
   "events": ["push"],

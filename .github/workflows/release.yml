@@ -1,5 +1,7 @@
-# Tests a release branch, publishes its commit and merges it back into main.
-# start-release.yml makes the branch. If a run stops halfway, repeat its failed jobs.
+# Tests a release branch and publishes its commit. Starting a release and merging it
+# back are done by hand, see the README: a token that may write here could change the
+# code that is deployed next to the app's key. If a run stops halfway, repeat its
+# failed jobs.
 name: release
 
 on:
@@ -14,7 +16,7 @@ concurrency:
 
 jobs:
   # Resolving a conflict pushes to the branch again, after the release is out.
-  # That push only runs the tests and then merges the release back.
+  # That push only runs the tests.
   plan:
     if: github.repository == 'jdx/octroi'
     runs-on: ubuntu-latest
@@ -38,7 +40,7 @@ jobs:
             # Something else couldn't be merged back.
             message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.message)
             if ! grep -q '^Release-source: ' <<<"$message"; then
-              echo "::error::start-release didn't make $GITHUB_SHA. Merge the change into main and start the release again, with replace"
+              echo "::error::communique release start didn't make $GITHUB_SHA. Merge the change into main and start the release again, with --replace"
               exit 1
             fi
           fi
@@ -104,7 +106,6 @@ jobs:
     needs: [plan, notes]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Shared with start-release, so that this release isn't replaced meanwhile.
     concurrency:
       group: release-branch
       cancel-in-progress: false
@@ -134,34 +135,3 @@ jobs:
           if ! gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"Published already: " + .html_url'; then
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$(cat notes/title.txt)" --notes-file notes/notes.md
           fi
-
-  finish:
-    needs: [plan, test, publish]
-    if: >-
-      !cancelled() && needs.test.result == 'success' &&
-      (needs.publish.result == 'success' ||
-      (needs.publish.result == 'skipped' && needs.plan.outputs.publish == 'false'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # The rule asks for this environment. Otherwise `notes`, which has an OIDC
-    # token for something else, could get this job's token too.
-    environment: octroi
-    permissions:
-      contents: read
-      id-token: write # octroi
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      # With the built-in token, the merge would start no CI on main, and the
-      # next release couldn't start from it.
-      - uses: ./
-        id: octroi
-        with:
-          url: ${{ vars.OCTROI_URL }}
-          rule: release-finish
-      # On a release branch, this only merges the commit of this run.
-      - uses: jdx/communique/release-finish@dd02d6a4bfed3d703be1490f5b63f1dca68d43b8 # v1.14.0
-        with:
-          token: ${{ steps.octroi.outputs.token }}
