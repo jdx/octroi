@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
@@ -15,12 +16,12 @@ test("creates the app through the browser and gets the key back", async () => {
   const github = await new FakeGitHub().start();
   const log = mock.method(console, "log", () => {});
   const created = { client_id: "Iv1.new", html_url: "https://github.com/apps/x", pem: "made-up" };
-  github.override.set("POST /app-manifests/right/conversions", { status: 201, body: created });
+  github.override.set("POST /app-manifests/right/conversions", { status: 201, body: { ...created, owner: { id: 11 } } });
   try {
     for (const organization of [false, true]) {
       const browser = Promise.withResolvers<void>();
       const app = createApp(
-        { name: `it's "octo"`, owner: "octo", organization, permissions: { contents: "write" } },
+        { name: `it's "octo"`, owner: "octo", owner_id: 11, organization, permissions: { contents: "write" } },
         {
           web: "https://github.example",
           api: github.url,
@@ -49,6 +50,36 @@ test("creates the app through the browser and gets the key back", async () => {
       assert.deepEqual(result, created);
     }
     assert.ok(log.mock.calls.every((c) => !String(c.arguments[0]).includes("made-up")));
+  } finally {
+    log.mock.restore();
+    github.stop();
+  }
+});
+
+test("setup takes no app of somebody else, and answers only under its own address", async () => {
+  const github = await new FakeGitHub().start();
+  const log = mock.method(console, "log", () => {});
+  const foreign = { client_id: "Iv1.other", html_url: "https://github.com/apps/other", pem: "made-up", owner: { id: 99 } };
+  github.override.set("POST /app-manifests/foreign/conversions", { status: 201, body: foreign });
+  // fetch can't set the host, which is what a website that points its name here would send.
+  const statusAs = (host: string, address: string) =>
+    new Promise((done, failed) => get(address, { headers: { host } }, (r) => done(r.resume().statusCode)).on("error", failed));
+  let status: unknown;
+  try {
+    const app = createApp(
+      { name: "x", owner: "octo", owner_id: 11, organization: false, permissions: { contents: "write" } },
+      {
+        web: "https://github.example",
+        api: github.url,
+        open: async (address) => {
+          status = await statusAs("evil.example:80", address);
+          const state = /state=([\w-]+)/.exec(await (await fetch(address)).text())![1];
+          await fetch(`${address}created?code=foreign&state=${state}`);
+        },
+      },
+    );
+    await assert.rejects(app, /doesn't belong to octo/);
+    assert.equal(status, 403);
   } finally {
     log.mock.restore();
     github.stop();

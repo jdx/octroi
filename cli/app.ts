@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 export type NewApp = {
   name: string;
   owner: string;
+  /** GitHub's ID of the owner. The app that comes back must belong to it. */
+  owner_id: number;
   organization: boolean;
   permissions: Record<string, "read" | "write">;
 };
@@ -29,7 +31,11 @@ export async function createApp(app: NewApp, places: Places = GITHUB): Promise<C
     const send = (status: number, html: string) =>
       response.writeHead(status, { "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer" }).end(html);
 
-    if (url.pathname === "/") return send(200, startPage(app, places.web, state, (server.address() as AddressInfo).port));
+    // A website can point its own name at this computer, and would then be able to read the state.
+    const { port } = server.address() as AddressInfo;
+    if (request.headers.host !== `127.0.0.1:${port}`) return send(403, "Wrong address");
+
+    if (url.pathname === "/") return send(200, startPage(app, places.web, state, port));
     if (url.pathname !== "/created") return send(404, "Not found");
     const received = url.searchParams.get("code");
     // Any website could call this address, but only GitHub's answer knows the state.
@@ -44,7 +50,7 @@ export async function createApp(app: NewApp, places: Places = GITHUB): Promise<C
     const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
     console.log(`Confirm the new app in your browser. If none opens, go to ${address}`);
     places.open(address);
-    return await convert(places.api, await code.promise);
+    return await convert(places.api, await code.promise, app);
   } finally {
     clearTimeout(timer);
     server.close();
@@ -52,14 +58,19 @@ export async function createApp(app: NewApp, places: Places = GITHUB): Promise<C
   }
 }
 
-async function convert(api: string, code: string): Promise<CreatedApp> {
+async function convert(api: string, code: string, app: NewApp): Promise<CreatedApp> {
   const response = await fetch(`${api}/app-manifests/${encodeURIComponent(code)}/conversions`, {
     method: "POST",
     headers: { accept: "application/vnd.github+json", "user-agent": "octroi" },
   });
   if (!response.ok) throw new Error(`GitHub didn't hand over the new app: status ${response.status}.`);
-  const { client_id, html_url, pem } = (await response.json()) as Partial<CreatedApp>;
+  const { client_id, html_url, pem, owner } = (await response.json()) as Partial<CreatedApp> & { owner?: { id?: unknown } };
   if (!client_id || !html_url || !pem) throw new Error("GitHub's answer about the new app is incomplete.");
+  // Other programs on this computer can read the state and send the code of an app of their own.
+  // Whoever owns that app would have its key, and with it your repositories once you install it.
+  if (owner?.id !== app.owner_id) {
+    throw new Error(`The app that came back, ${html_url}, doesn't belong to ${app.owner}. Don't install it. Start again.`);
+  }
   return { client_id, html_url, pem };
 }
 
