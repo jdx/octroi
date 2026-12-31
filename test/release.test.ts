@@ -52,9 +52,13 @@ test("prepare sets the version in a real repository, and does nothing without ch
 test("no workflow here asks octroi for a token that can write to this repository", () => {
   const used: string[] = [];
   for (const file of readdirSync(".github/workflows")) {
-    const withoutComments = readFileSync(join(".github/workflows", file), "utf8").replace(/(^|\s)#.*$/gm, "");
-    const steps = withoutComments.split(/^ +- /m);
-    for (const step of steps) if (/uses:\s*["']?(\.\/?["']?\s|jdx\/octroi@)/.test(step)) used.push(`${file} ${/\surl:\s*(\S+)/.exec(step)?.[1]}`);
+    const steps = readFileSync(join(".github/workflows", file), "utf8").split(/^ +- /m);
+    for (const step of steps) {
+      if (!/uses:\s*["']?(\.\/?["']?[\s,}]|jdx\/octroi@)/.test(step)) continue;
+      // Without comments, so that an address in one doesn't count.
+      const url = /\surl:\s*(\S+)/.exec(step.replace(/(^|\s)#.*$/gm, ""))?.[1];
+      used.push(`${file} ${url}`);
+    }
   }
   // This one tries the action against a Worker on its own machine.
   assert.deepEqual(used, ["ci.yml http://127.0.0.1:8787"]);
