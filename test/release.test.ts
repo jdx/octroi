@@ -50,10 +50,11 @@ test("prepare sets the version in a real repository, and does nothing without ch
 });
 
 test("no workflow here asks octroi for a token that can write to this repository", () => {
+  const used: string[] = [];
   for (const file of readdirSync(".github/workflows")) {
-    const text = readFileSync(join(".github/workflows", file), "utf8");
-    // ci.yml tries the action against a Worker on its own machine.
-    if (/uses: (\.\/|jdx\/octroi@)/.test(text)) assert.match(text, /url: http:\/\/127\.0\.0\.1:/, file);
-    assert.doesNotMatch(text, /OCTROI_URL/, file);
+    const steps = readFileSync(join(".github/workflows", file), "utf8").split(/^ +- /m);
+    for (const step of steps) if (/uses:\s*["']?(\.\/?["']?\s|jdx\/octroi@)/.test(step)) used.push(`${file} ${/\surl:\s*(\S+)/.exec(step)?.[1]}`);
   }
+  // This one tries the action against a Worker on its own machine.
+  assert.deepEqual(used, ["ci.yml http://127.0.0.1:8787"]);
 });

@@ -154,6 +154,8 @@ octroi releases with [communique](https://communique.jdx.dev/guide/release-branc
    GITHUB_TOKEN=$(gh auth token) mise x communique@1.14.3 -- communique release start
    ```
 
+   `--replace` starts an unpublished release again from a newer commit. Don't use it while the `publish` job of the old one runs.
+
 2. The `release` workflow tests that branch, writes the notes and publishes. It deploys no Worker: that is always done by hand, with `aubr deploy ../my-octroi`.
 
 3. Merge it back once the workflow has passed. `COMMIT` is the full hash of the commit that it tested:
