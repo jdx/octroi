@@ -220,11 +220,11 @@ test("takes PKCS#8 keys too, and never repeats a broken key", async () => {
 });
 
 test("logs who asked and what came out, and no token", async () => {
-  const token = signJwt(github.oidcKey, github.claims(WORKER));
+  const token = signJwt(github.oidcKey, github.claims(WORKER, { check_run_id: "55" }));
   await ask({ token });
   await ask({ token: `${token}x` });
   const lines = log.mock.calls.map((c) => String(c.arguments[0]));
-  assert.deepEqual({ ...JSON.parse(lines[0]!), id: "" }, { id: "", repository_id: "22", run_id: "33", rule: "upgrade", status: 200, result: "issued" });
+  assert.deepEqual({ ...JSON.parse(lines[0]!), id: "" }, { id: "", repository_id: "22", run_id: "33", job_id: "55", rule: "upgrade", status: 200, result: "issued" });
   for (const line of lines) for (const secret of [token, token.split(".")[2]!, github.token, "PRIVATE KEY"]) assert.ok(!line.includes(secret));
 });
 

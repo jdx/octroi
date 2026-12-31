@@ -14,6 +14,7 @@ export type Claims = {
   run_id: string;
   environment?: string;
   job_workflow_ref?: string;
+  check_run_id?: unknown;
 };
 
 /** The token is bad. The reason goes to the log, not to the caller. */
