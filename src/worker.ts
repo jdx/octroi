@@ -55,6 +55,9 @@ export function octroi(rawConfig: unknown, endpoints: Endpoints = {}) {
         const claims: Claims = await verifier.verify(token, url.origin);
         entry.repository_id = claims.repository_id;
         entry.run_id = claims.run_id;
+        // Tells which job of the run it was. No rule depends on it, so it may be missing.
+        const job = claims.check_run_id;
+        if ((typeof job === "string" || typeof job === "number") && /^\d+$/.test(`${job}`)) entry.job_id = `${job}`;
 
         if (!(await env.REPOSITORY_LIMIT.limit({ key: claims.repository_id })).success) {
           return finish(429, "too many requests from one repository", { error: "too many requests" });

@@ -114,7 +114,7 @@ Be careful with these:
 
 ## Operating it
 
-**When a workflow is refused,** its log has a reference number. The reason stands under that number in the Worker's log, in the Cloudflare dashboard or with `aube exec wrangler tail octroi`. The log has the time, rule, repository ID, run ID and result of every request, and never a token.
+**When a workflow is refused,** its log has a reference number. The reason stands under that number in the Worker's log, in the Cloudflare dashboard or with `aube exec wrangler tail octroi`. The log has the time and result of every request, and never a token. Once the OIDC token is checked, it also has the repository ID, the run ID and, if GitHub sent it, the job ID, and the rule if it exists. `gh api repos/YOU/app/check-runs/JOB_ID --jq .name` names the job. Two different jobs in one run, where only one needs a token, are a reason to look closer.
 
 **When the Worker or GitHub is down,** the action tries four times and then fails. Run the job again later.
 
