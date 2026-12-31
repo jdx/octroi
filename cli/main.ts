@@ -59,6 +59,7 @@ async function setup(folder: string, options: Options): Promise<void> {
   const app = await createApp({
     name: options["app-name"] ?? `${account.login}-octroi`,
     owner: account.login,
+    owner_id: account.id,
     organization: account.type === "Organization",
     permissions,
   });
